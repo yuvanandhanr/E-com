@@ -29,64 +29,47 @@ export default function StepDeviceSelect({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-slate-900">Which device are you trading in?</h2>
-        <p className="text-xs text-slate-500 mt-1">
+        <h2 className="text-xl font-bold text-white">Which device are you trading in?</h2>
+        <p className="text-xs text-slate-400 mt-1">
           Select category and model for an instant algorithmic cash valuation.
         </p>
       </div>
 
       {/* Category selector */}
       <div className="grid grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => setDeviceType('SMARTPHONE')}
-          className={`flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all ${
-            deviceType === 'SMARTPHONE'
-              ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20'
-              : 'border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <Smartphone className="h-6 w-6 mb-1.5" />
-          <span className="text-xs font-bold">Mobiles</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeviceType('LAPTOP')}
-          className={`flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all ${
-            deviceType === 'LAPTOP'
-              ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20'
-              : 'border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <Laptop className="h-6 w-6 mb-1.5" />
-          <span className="text-xs font-bold">Laptops</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeviceType('ACCESSORY')}
-          className={`flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all ${
-            deviceType === 'ACCESSORY'
-              ? 'border-indigo-600 bg-indigo-50 text-indigo-700 ring-2 ring-indigo-500/20'
-              : 'border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <Zap className="h-6 w-6 mb-1.5" />
-          <span className="text-xs font-bold">Accessories</span>
-        </button>
+        {[
+          { type: 'SMARTPHONE' as const, label: 'Mobiles', icon: Smartphone },
+          { type: 'LAPTOP' as const, label: 'Laptops', icon: Laptop },
+          { type: 'ACCESSORY' as const, label: 'Accessories', icon: Zap },
+        ].map(({ type, label, icon: Icon }) => {
+          const isSelected = deviceType === type;
+          return (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setDeviceType(type)}
+              className={`flex flex-col items-center justify-center rounded-2xl border p-4 text-center transition-all ${isSelected
+                ? 'border-cyan-400 bg-cyan-950/40 text-cyan-300 shadow-glow-cyan ring-1 ring-cyan-400/40'
+                : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+            >
+              <Icon className={`h-6 w-6 mb-1.5 ${isSelected ? 'text-cyan-400' : 'text-slate-500'}`} />
+              <span className="text-xs font-bold">{label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Device Model Selector */}
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-2">Select Model</label>
+        <label className="block text-xs font-semibold text-slate-300 mb-2">Select Model</label>
         <select
           value={selectedDeviceId}
           onChange={(e) => onDeviceChange(e.target.value)}
-          className="w-full rounded-xl border border-slate-300 p-3 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+          className="w-full rounded-xl border border-slate-700 bg-slate-950/80 p-3 text-sm font-semibold text-white focus:border-cyan-400 focus:outline-none"
         >
           {filteredDevices.map((d) => (
-            <option key={d.id} value={d.id}>
+            <option key={d.id} value={d.id} className="bg-slate-950 text-white">
               {d.brand} {d.name}
             </option>
           ))}
@@ -96,22 +79,24 @@ export default function StepDeviceSelect({
       {/* Storage selector */}
       {selectedDevice.supportedStorages.length > 1 && (
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-2">Storage Capacity</label>
+          <label className="block text-xs font-semibold text-slate-300 mb-2">Storage Capacity</label>
           <div className="flex gap-2">
-            {selectedDevice.supportedStorages.map((cap) => (
-              <button
-                key={cap}
-                type="button"
-                onClick={() => onStorageChange(cap)}
-                className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition-all ${
-                  storage === cap
-                    ? 'border-indigo-600 bg-indigo-600 text-white'
-                    : 'border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                {cap}
-              </button>
-            ))}
+            {selectedDevice.supportedStorages.map((cap) => {
+              const isSelected = storage === cap;
+              return (
+                <button
+                  key={cap}
+                  type="button"
+                  onClick={() => onStorageChange(cap)}
+                  className={`flex-1 rounded-xl border py-2.5 text-xs font-bold transition-all ${isSelected
+                    ? 'border-cyan-400 bg-cyan-500 text-slate-950 shadow-glow-cyan'
+                    : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                    }`}
+                >
+                  {cap}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -120,7 +105,7 @@ export default function StepDeviceSelect({
         <button
           type="button"
           onClick={onNext}
-          className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200"
+          className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-glow-cyan hover:brightness-110 active:scale-95 transition-all"
         >
           Continue to Condition Check
           <ChevronRight className="h-4 w-4" />
@@ -129,4 +114,3 @@ export default function StepDeviceSelect({
     </div>
   );
 }
-

@@ -4,8 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",
+    "dev:otel": "NODE_OPTIONS='--require @opentelemetry/auto-instrumentations-node/register' next dev -H 0.0.0.0 -p 3000",
     "build": "prisma generate && next build",
     "start": "next start -H 0.0.0.0 -p 3000",
+    "start:otel": "NODE_OPTIONS='--require @opentelemetry/auto-instrumentations-node/register' next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -17,6 +19,12 @@
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",
+    "@opentelemetry/api-logs": "^0.55.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.52.1",
+    "@opentelemetry/exporter-logs-otlp-grpc": "^0.55.0",
+    "@opentelemetry/exporter-metrics-otlp-grpc": "^0.55.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "^0.55.0",
+    "@opentelemetry/sdk-node": "^0.55.0",
     "@prisma/client": "^5.21.1",
     "@types/ioredis": "^4.28.10",
     "@vercel/otel": "^1.10.1",

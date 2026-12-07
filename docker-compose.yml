@@ -1,4 +1,7 @@
 services:
+  # ===================================================================
+  # 1. Next.js 14 Web Application with Zero-Code OTel Auto-Instrumentation
+  # ===================================================================
   app:
     build:
       context: .
@@ -18,14 +21,59 @@ services:
       - REDIS_URL=redis://redis:6379
       - JWT_SECRET=nexus_super_secret_jwt_key_2026_secure
       - WATCHPACK_POLLING=true
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      # OpenTelemetry Zero-Code Auto-Instrumentation Variables
+      - NODE_OPTIONS=--require @opentelemetry/auto-instrumentations-node/register
       - OTEL_SERVICE_NAME=nexus-ecommerce
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+      - OTEL_LOGS_EXPORTER=otlp
+      - OTEL_METRICS_EXPORTER=otlp
+      - OTEL_TRACES_EXPORTER=otlp
+      - OTEL_NODE_RESOURCE_DETECTORS=env,host,os,process
+      - OTEL_NODE_DISABLED_INSTRUMENTATIONS=fs
+      - OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED=true
     depends_on:
       postgres:
         condition: service_healthy
       otel-collector:
         condition: service_started
+    networks:
+      - ecommerce_network
 
+  # ===================================================================
+  # 2. Standalone OpenTelemetry Collector (Contrib)
+  # ===================================================================
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    container_name: ecommerce_otel_collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    environment:
+      - CLICKHOUSE_ENDPOINT=${CLICKHOUSE_ENDPOINT:-clickhouse:9000}
+      - CLICKHOUSE_DATABASE=${CLICKHOUSE_DATABASE:-otel}
+      - CLICKHOUSE_USERNAME=${CLICKHOUSE_USERNAME:-default}
+      - CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD:-}
+      - INSTANA_ENDPOINT=${INSTANA_ENDPOINT:-https://ingress-red-saas.instana.io}
+      - INSTANA_AGENT_KEY=${INSTANA_AGENT_KEY:-}
+      - INSTANA_HOST=${INSTANA_HOST:-nexus-ecommerce}
+      - OTEL_SAAS_ENDPOINT=${OTEL_SAAS_ENDPOINT:-https://otlp.datadoghq.com}
+      - OTEL_SAAS_API_KEY=${OTEL_SAAS_API_KEY:-}
+      - JAEGER_ENDPOINT=${JAEGER_ENDPOINT:-jaeger:4317}
+      - SHYFT_OTLP_ENDPOINT=${SHYFT_OTLP_ENDPOINT:-shyft-dev:4317}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
+    ports:
+      - "4317:4317" # OTLP gRPC receiver
+      - "4318:4318" # OTLP HTTP receiver
+      - "8889:8889" # Prometheus metrics exporter
+    networks:
+      - ecommerce_network
+
+  # ===================================================================
+  # 3. PostgreSQL Database
+  # ===================================================================
   postgres:
     image: postgres:16-alpine
     container_name: ecommerce_postgres
@@ -43,7 +91,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - ecommerce_network
 
+  # ===================================================================
+  # 4. Redis Cache & Distributed Session Store
+  # ===================================================================
   redis:
     image: redis:7-alpine
     container_name: ecommerce_redis
@@ -52,6 +105,8 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    networks:
+      - ecommerce_network
 
   # PostgreSQL Prometheus Exporter
   postgres-exporter:
@@ -65,6 +120,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - ecommerce_network
 
   # Redis Prometheus Exporter
   redis-exporter:
@@ -77,19 +134,8 @@ services:
       - "9121:9121"
     depends_on:
       - redis
-
-  # Universal OpenTelemetry Collector Gateway (Plug-and-Play)
-  otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.114.0
-    container_name: ecommerce_otel_collector
-    restart: unless-stopped
-    command: ["--config=/etc/otelcol-contrib/config.yaml"]
-    volumes:
-      - ./monitoring/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
-    ports:
-      - "4317:4317" # OTLP gRPC receiver
-      - "4318:4318" # OTLP HTTP receiver
-      - "8889:8889" # Prometheus metrics exporter (scraped by Grafana/Prometheus)
+    networks:
+      - ecommerce_network
 
   # Prometheus Metrics Scraper & Time-Series Engine
   prometheus:
@@ -111,8 +157,10 @@ services:
       - postgres-exporter
       - redis-exporter
       - alertmanager
+    networks:
+      - ecommerce_network
 
-  # Prometheus Alertmanager (Alert Notification & Dispatch)
+  # Prometheus Alertmanager
   alertmanager:
     image: prom/alertmanager:latest
     container_name: ecommerce_alertmanager
@@ -124,6 +172,8 @@ services:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports:
       - "9093:9093"
+    networks:
+      - ecommerce_network
 
   # Grafana Visualization Dashboards
   grafana:
@@ -141,9 +191,63 @@ services:
       - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "3001:3000" # Host port 3001 -> Grafana port 3000
+      - "3001:3000"
     depends_on:
       - prometheus
+    networks:
+      - ecommerce_network
+
+  # ===================================================================
+  # ClickHouse Columnar Database & CH-UI Web Workspace
+  # ===================================================================
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: ecommerce_clickhouse
+    hostname: clickhouse
+    restart: unless-stopped
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-otel}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USERNAME:-default}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse/cors.xml:/etc/clickhouse-server/config.d/cors.xml:ro
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - ecommerce_network
+
+  clickhouse-ui:
+    image: ghcr.io/caioricciuti/ch-ui:latest
+    container_name: ecommerce_clickhouse_ui
+    restart: unless-stopped
+    command: ["--clickhouse-url", "http://clickhouse:8123", "--allow-login-url"]
+    ports:
+      - "5521:3488"
+    environment:
+      VITE_CLICKHOUSE_URL: "http://localhost:8123"
+      VITE_CLICKHOUSE_USER: ${CLICKHOUSE_USERNAME:-default}
+      VITE_CLICKHOUSE_PASS: ${CLICKHOUSE_PASSWORD:-}
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    networks:
+      - ecommerce_network
+
+networks:
+  ecommerce_network:
+    driver: bridge
 
 volumes:
   postgres_data:
@@ -152,3 +256,4 @@ volumes:
   app_next:
   prometheus_data:
   grafana_data:
+  clickhouse_data:

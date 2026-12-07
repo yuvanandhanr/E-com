@@ -101,15 +101,17 @@ export default function TradeInWizard() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
-      <div className="bg-slate-900 px-6 py-5 text-white">
+    <div className="mx-auto max-w-3xl overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/90 shadow-2xl backdrop-blur-xl">
+      <div className="bg-slate-950/80 px-6 py-5 text-white border-b border-slate-800">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
           <span>STEP {step} OF 3</span>
-          <span>{step === 1 ? 'Select Device' : step === 2 ? 'Condition Checklist' : 'Pickup & Instant Payout'}</span>
+          <span className="text-cyan-400">
+            {step === 1 ? 'Select Device' : step === 2 ? 'Condition Checklist' : 'Pickup & Instant Payout'}
+          </span>
         </div>
-        <div className="mt-2 h-1.5 w-full rounded-full bg-slate-800">
+        <div className="mt-2.5 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
           <div
-            className="h-1.5 rounded-full bg-emerald-500 transition-all duration-300"
+            className="h-1.5 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300 shadow-glow-cyan"
             style={{ width: `${(step / 3) * 100}%` }}
           />
         </div>

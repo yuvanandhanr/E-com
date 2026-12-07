@@ -1,0 +1,51 @@
+# =====================================================================
+# Target: ClickHouse (ClickStack / SigNoz / HyperDX)
+# =====================================================================
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 75
+    spike_limit_percentage: 20
+  batch:
+    send_batch_size: 1024
+    timeout: 1s
+
+exporters:
+  debug:
+    verbosity: basic
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    namespace: nexus
+  clickhouse:
+    endpoint: "tcp://${env:CLICKHOUSE_ENDPOINT}?dial_timeout=10s&compress=lz4"
+    database: "${env:CLICKHOUSE_DATABASE}"
+    username: "${env:CLICKHOUSE_USERNAME}"
+    password: "${env:CLICKHOUSE_PASSWORD}"
+    ttl: 720h
+    async_insert: true
+
+service:
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug, clickhouse]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug, prometheus, clickhouse]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [debug, clickhouse]

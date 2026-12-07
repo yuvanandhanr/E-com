@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { redis } from '@/lib/redis';
 import { httpRequestCounter, httpRequestDuration } from '@/lib/metrics';
 
+export const dynamic = 'force-dynamic';
+
 interface Review {
   id: string;
   productId: string;
